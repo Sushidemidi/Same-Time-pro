@@ -1,0 +1,328 @@
+// Title: Same Time Pro
+// Author: Sushidemidi
+// Description: Start animation and recording simultaneously for GIF, MP4, Sprite Sheet, or Multi PNG exports
+// Version: 2.4.0
+// Min Blockbench: 4.7.0
+
+(function() {
+    const PLUGIN_ID = 'same_time_pro';
+
+    Plugin.register(PLUGIN_ID, {
+        title: 'Same Time Pro',
+        icon: '🎬',
+        author: 'Sushidemidi',
+        description: 'Start animation and recording simultaneously: GIF, MP4, Sprite Sheet or Multi PNG',
+        version: '2.4.0',
+        tags: ['Animation', 'Export', 'Recording'],
+        variant: 'both',
+
+        onload() {
+            // Crée le panel directement au chargement
+            this.createPanel();
+            this.panel.show();
+            
+            // Message de confirmation
+            Blockbench.showQuickMessage('Same Time Pro loaded! 🎬');
+        },
+
+        onunload() {
+            if (this.panel) {
+                this.panel.hide();
+            }
+        },
+
+        createPanel() {
+            this.panel = new Panel('same_time_pro_panel', {
+                title: 'Same Time Pro 🎬',
+                width: 350,
+                height: 450,
+                buttons: []
+            });
+
+            this.buildInterface();
+        },
+
+        buildInterface() {
+            const content = this.panel.content;
+            content.innerHTML = '';
+
+            // Titre
+            const title = document.createElement('div');
+            title.textContent = 'Same Time Pro';
+            title.style.fontSize = '18px';
+            title.style.fontWeight = 'bold';
+            title.style.textAlign = 'center';
+            title.style.marginBottom = '16px';
+            title.style.color = '#2196F3';
+            content.appendChild(title);
+
+            // Animation selection
+            content.appendChild(this.createDropdown('Animation:', this.getAnimations(), 'anim_select'));
+
+            // Format selection
+            const formats = [
+                {value: 'gif', text: 'GIF Animation'},
+                {value: 'mp4', text: 'MP4 Video'},
+                {value: 'spritesheet', text: 'Sprite Sheet'},
+                {value: 'multi_png', text: 'Multi PNG Frames'}
+            ];
+            content.appendChild(this.createDropdown('Format:', formats, 'format_select'));
+
+            // FPS
+            content.appendChild(this.createNumberField('FPS:', 'fps_input', 24, 1, 60));
+
+            // Dimensions
+            this.dimensionsDiv = document.createElement('div');
+            this.dimensionsDiv.style.display = 'none';
+            this.dimensionsDiv.appendChild(this.createNumberField('Width:', 'width_input', 128, 16, 2048));
+            this.dimensionsDiv.appendChild(this.createNumberField('Height:', 'height_input', 128, 16, 2048));
+            content.appendChild(this.dimensionsDiv);
+
+            // Loop
+            content.appendChild(this.createCheckbox('Loop Animation', 'loop_checkbox'));
+
+            // Duration
+            content.appendChild(this.createNumberField('Duration (ms) - 0 = auto:', 'duration_input', 0, 0, 10000));
+
+            // Boutons
+            const buttonDiv = document.createElement('div');
+            buttonDiv.style.display = 'flex';
+            buttonDiv.style.gap = '8px';
+            buttonDiv.style.marginTop = '12px';
+
+            const previewBtn = document.createElement('button');
+            previewBtn.textContent = '🔍 Preview';
+            previewBtn.onclick = () => this.previewAnimation();
+            previewBtn.style.flex = '1';
+            previewBtn.style.padding = '8px';
+            previewBtn.style.backgroundColor = '#f0f0f0';
+            previewBtn.style.border = '1px solid #ccc';
+            previewBtn.style.borderRadius = '4px';
+            previewBtn.style.cursor = 'pointer';
+
+            const exportBtn = document.createElement('button');
+            exportBtn.textContent = '🎬 Start Export';
+            exportBtn.onclick = () => this.startExport();
+            exportBtn.style.flex = '1';
+            exportBtn.style.padding = '8px';
+            exportBtn.style.background = '#2196F3';
+            exportBtn.style.color = 'white';
+            exportBtn.style.border = 'none';
+            exportBtn.style.borderRadius = '4px';
+            exportBtn.style.cursor = 'pointer';
+
+            buttonDiv.appendChild(previewBtn);
+            buttonDiv.appendChild(exportBtn);
+            content.appendChild(buttonDiv);
+
+            // Status
+            this.statusDiv = document.createElement('div');
+            this.statusDiv.style.marginTop = '12px';
+            this.statusDiv.style.padding = '8px';
+            this.statusDiv.style.borderRadius = '4px';
+            this.statusDiv.style.textAlign = 'center';
+            this.statusDiv.style.fontSize = '12px';
+            this.statusDiv.style.display = 'none';
+            content.appendChild(this.statusDiv);
+
+            // Event listeners
+            content.querySelector('#format_select').addEventListener('change', (e) => {
+                const showDims = e.target.value === 'spritesheet' || e.target.value === 'multi_png';
+                this.dimensionsDiv.style.display = showDims ? 'block' : 'none';
+            });
+        },
+
+        createDropdown(label, options, id) {
+            const div = document.createElement('div');
+            div.style.marginBottom = '12px';
+
+            const labelEl = document.createElement('label');
+            labelEl.textContent = label;
+            labelEl.style.display = 'block';
+            labelEl.style.marginBottom = '4px';
+            labelEl.style.fontWeight = 'bold';
+
+            const select = document.createElement('select');
+            select.id = id;
+            select.style.width = '100%';
+            select.style.padding = '6px';
+
+            options.forEach(opt => {
+                const option = document.createElement('option');
+                option.value = opt.value || opt;
+                option.textContent = opt.text || opt;
+                select.appendChild(option);
+            });
+
+            div.appendChild(labelEl);
+            div.appendChild(select);
+            return div;
+        },
+
+        createNumberField(label, id, value, min, max) {
+            const div = document.createElement('div');
+            div.style.marginBottom = '12px';
+
+            const labelEl = document.createElement('label');
+            labelEl.textContent = label;
+            labelEl.style.display = 'block';
+            labelEl.style.marginBottom = '4px';
+            labelEl.style.fontWeight = 'bold';
+
+            const input = document.createElement('input');
+            input.id = id;
+            input.type = 'number';
+            input.value = value;
+            input.min = min;
+            input.max = max;
+            input.style.width = '100%';
+            input.style.padding = '6px';
+
+            div.appendChild(labelEl);
+            div.appendChild(input);
+            return div;
+        },
+
+        createCheckbox(label, id) {
+            const div = document.createElement('div');
+            div.style.marginBottom = '12px';
+            div.style.display = 'flex';
+            div.style.alignItems = 'center';
+            div.style.gap = '8px';
+
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.id = id;
+
+            const labelEl = document.createElement('label');
+            labelEl.textContent = label;
+            labelEl.htmlFor = id;
+            labelEl.style.fontWeight = 'bold';
+            labelEl.style.cursor = 'pointer';
+
+            div.appendChild(input);
+            div.appendChild(labelEl);
+            return div;
+        },
+
+        getAnimations() {
+            if (!Animator?.animations?.length) return ['No animations available'];
+            return Animator.animations.map(a => a.name);
+        },
+
+        getSelectedAnimation() {
+            const select = this.panel.content.querySelector('#anim_select');
+            const name = select.value;
+            const animation = Animator.animations?.find(a => a.name === name);
+            
+            if (!animation || name === 'No animations available') {
+                this.showStatus('Please select a valid animation', 'error');
+                return null;
+            }
+            return animation;
+        },
+
+        showStatus(message, type = 'info') {
+            this.statusDiv.textContent = message;
+            this.statusDiv.style.display = 'block';
+            
+            if (type === 'error') {
+                this.statusDiv.style.backgroundColor = '#ffebee';
+                this.statusDiv.style.color = '#c62828';
+            } else {
+                this.statusDiv.style.backgroundColor = '#e8f5e8';
+                this.statusDiv.style.color = '#2e7d32';
+            }
+            
+            setTimeout(() => {
+                this.statusDiv.style.display = 'none';
+            }, 3000);
+        },
+
+        previewAnimation() {
+            const anim = this.getSelectedAnimation();
+            if (!anim) return;
+            
+            const loop = this.panel.content.querySelector('#loop_checkbox').checked;
+            const duration = this.getAnimationDuration(anim);
+            
+            Animator.previewController.play(anim, loop);
+            this.showStatus(`Previewing: ${anim.name}`);
+            
+            if (!loop) {
+                setTimeout(() => {
+                    Animator.previewController.pause();
+                    this.showStatus('Preview finished');
+                }, duration);
+            }
+        },
+
+        getAnimationDuration(animation) {
+            const customDuration = parseInt(this.panel.content.querySelector('#duration_input').value);
+            if (customDuration > 0) {
+                return customDuration;
+            }
+            return (animation.length / animation.snapping) * 1000;
+        },
+
+        async startExport() {
+            const anim = this.getSelectedAnimation();
+            if (!anim) return;
+
+            const format = this.panel.content.querySelector('#format_select').value;
+            const fps = parseInt(this.panel.content.querySelector('#fps_input').value);
+            const duration = this.getAnimationDuration(anim);
+            const loop = this.panel.content.querySelector('#loop_checkbox').checked;
+
+            // Disable buttons during export
+            const buttons = this.panel.content.querySelectorAll('button');
+            buttons.forEach(btn => btn.disabled = true);
+            
+            const exportBtn = this.panel.content.querySelector('button[onclick*="startExport"]');
+            if (exportBtn) exportBtn.textContent = 'Exporting...';
+
+            try {
+                // Start animation
+                Animator.previewController.play(anim, loop);
+
+                // Wait for animation to start smoothly
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                const options = {
+                    type: format,
+                    fps: fps,
+                    animation: anim,
+                    auto_start: true
+                };
+
+                if (format === 'gif') options.gif_length = duration;
+                if (format === 'mp4') options.mp4_length = duration;
+                if (format === 'spritesheet' || format === 'multi_png') {
+                    options.frame_width = parseInt(this.panel.content.querySelector('#width_input').value);
+                    options.frame_height = parseInt(this.panel.content.querySelector('#height_input').value);
+                }
+
+                await Blockbench.export(options);
+                this.showStatus(`Exporting ${format}...`);
+
+                if (!loop) {
+                    setTimeout(() => {
+                        Animator.previewController.pause();
+                        this.showStatus('Export completed!');
+                    }, duration + 200);
+                }
+
+            } catch (error) {
+                this.showStatus(`Export failed: ${error.message}`, 'error');
+            } finally {
+                // Re-enable buttons
+                setTimeout(() => {
+                    buttons.forEach(btn => btn.disabled = false);
+                    const exportBtn = this.panel.content.querySelector('button[onclick*="startExport"]');
+                    if (exportBtn) exportBtn.textContent = '🎬 Start Export';
+                }, 1000);
+            }
+        }
+    });
+
+})();
